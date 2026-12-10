@@ -1,4 +1,4 @@
-name: Build MO.EL CENTER APK (Hiddify engine)
+name: Build MO.EL CENTER APK
 
 on:
   workflow_dispatch:
@@ -11,94 +11,71 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      HIDDIFY_REF: v5.9.15
+    timeout-minutes: 120
     steps:
-      - name: Checkout MO.EL CENTER build instructions
+      - name: Checkout MO.EL CENTER
         uses: actions/checkout@v4
 
-      - name: Checkout official Hiddify source
-        uses: actions/checkout@v4
-        with:
-          repository: hiddify/hiddify-app
-          ref: ${{ env.HIDDIFY_REF }}
-          path: hiddify-src
-
-      - name: Set up Java 21
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: zulu
-          java-version: '21'
+          distribution: temurin
+          java-version: '17'
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up Go for Hiddify Core
+        uses: actions/setup-go@v5
         with:
-          flutter-version: '3.38.5'
-          channel: stable
-          cache: true
+          go-version: '1.27.3'
+          cache: false
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake git make nodejs npm
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+
+      - name: Checkout pinned Hiddify Core engine source
+        uses: actions/checkout@v4
         with:
-          packages: platform-tools
+          repository: hiddify/hiddify-core
+          ref: b736fe9926bea6680b429e0900f040eed2aeee45
+          path: hiddify-core
+          submodules: recursive
 
-      - name: Install build tools, packages and Hiddify core
-        working-directory: hiddify-src
+      - name: Build Hiddify Core Android library (not the Hiddify app)
+        working-directory: hiddify-core
         env:
-          CHANNEL: prod
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
           set -euo pipefail
-          make android-apk-install-deps
-          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
-          make android-apk-prepare
+          mkdir -p bin
+          make android
+          test -s bin/hiddify-core.aar
+          mkdir -p ../app/libs
+          cp bin/hiddify-core.aar ../app/libs/
 
-      - name: Apply MO.EL CENTER Android branding
-        working-directory: hiddify-src
+      - name: Build independent MO.EL CENTER Android app
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          gradle = Path("android/app/build.gradle")
-          s = gradle.read_text()
-          old = 'applicationId "app.hiddify.com"'
-          new = 'applicationId "com.moelorg.center"'
-          if old not in s:
-              raise SystemExit("Expected upstream applicationId was not found; stop rather than patching the wrong build.")
-          gradle.write_text(s.replace(old, new, 1))
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          m = manifest.read_text()
-          old_label = 'android:label="Hiddify"'
-          new_label = 'android:label="MO.EL CENTER"'
-          if old_label not in m:
-              raise SystemExit("Expected Hiddify launcher label was not found.")
-          manifest.write_text(m.replace(old_label, new_label, 1))
-          PY
+          gradle --version
+          gradle --no-daemon clean assembleDebug
 
-      - name: Build Android APKs
-        working-directory: hiddify-src
-        env:
-          CHANNEL: prod
+      - name: Publish APK and engine license
         run: |
-          set -euo pipefail
-          make android-apk-release
+          mkdir -p out
+          cp app/build/outputs/apk/debug/app-debug.apk out/MO-EL-CENTER-debug.apk
+          cp hiddify-core/LICENSE.md out/HIDDIFY-CORE-LICENSE.md
+          cp README.md out/MO-EL-CENTER-BUILD-NOTES.md
 
-      - name: Collect APKs and upstream license notices
-        working-directory: hiddify-src
-        run: |
-          set -euo pipefail
-          mkdir -p ../out
-          for apk in build/app/outputs/flutter-apk/*.apk; do
-            [ -f "$apk" ] && cp "$apk" ../out/
-          done
-          cp LICENSE.md ../out/HIDDIFY-LICENSE.md
-          cp ../README.md ../out/MO-EL-CENTER-BUILD-NOTES.md
-          test -n "$(find ../out -maxdepth 1 -name '*.apk' -print -quit)"
-
-      - name: Upload MO.EL CENTER APKs
+      - name: Upload MO.EL CENTER APK
         uses: actions/upload-artifact@v4
         with:
-          name: MO-EL-CENTER-HIDDIFY-APK
+          name: MO-EL-CENTER-APK
           path: out/*
           if-no-files-found: error
           retention-days: 14
