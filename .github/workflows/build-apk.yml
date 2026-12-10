@@ -1,40 +1,99 @@
-name: Build MO.EL CENTER APK
+name: Build MO.EL CENTER APK (Hiddify engine)
+
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
+      CHANNEL: prod
+      HIDDIFY_REF: v5.9.15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout MO.EL CENTER build instructions
+        uses: actions/checkout@v4
+
+      - name: Checkout official Hiddify source
+        uses: actions/checkout@v4
         with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+          repository: hiddify/hiddify-app
+          ref: ${{ env.HIDDIFY_REF }}
+          path: hiddify-src
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
-          gradle-version: '8.9'
-      - name: Install Android SDK packages
+          distribution: zulu
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.5'
+          channel: stable
+          cache: true
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install build tools, packages and Hiddify core
+        working-directory: hiddify-src
         run: |
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
-            find "$ANDROID_HOME" -maxdepth 4 -type d | head -80
-            exit 1
-          fi
-          SDKMANAGER_DIR="$(dirname "$SDKMANAGER")"
-          echo "$SDKMANAGER_DIR" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
-      - name: Build APK
-        run: gradle --no-daemon clean assembleDebug
-      - name: Upload APK
+          set -euo pipefail
+          make android-apk-install-deps
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+          make android-apk-prepare
+
+      - name: Apply MO.EL CENTER Android branding
+        working-directory: hiddify-src
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("android/app/build.gradle")
+          s = gradle.read_text()
+          old = 'applicationId "app.hiddify.com"'
+          new = 'applicationId "com.moelorg.center"'
+          if old not in s:
+              raise SystemExit("Expected upstream applicationId was not found; stop rather than patching the wrong build.")
+          gradle.write_text(s.replace(old, new, 1))
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          m = manifest.read_text()
+          old_label = 'android:label="Hiddify"'
+          new_label = 'android:label="MO.EL CENTER"'
+          if old_label not in m:
+              raise SystemExit("Expected Hiddify launcher label was not found.")
+          manifest.write_text(m.replace(old_label, new_label, 1))
+          PY
+
+      - name: Build Android APKs
+        working-directory: hiddify-src
+        run: |
+          set -euo pipefail
+          make android-apk-release
+
+      - name: Collect APKs and upstream license notices
+        working-directory: hiddify-src
+        run: |
+          set -euo pipefail
+          mkdir -p ../out
+          find build/app/outputs/flutter-apk -maxdepth 1 -type f -name '*.apk' -exec cp {} ../out/ \;
+          cp LICENSE ../out/HIDDIFY-LICENSE.txt
+          cp ../README.md ../out/MO-EL-CENTER-BUILD-NOTES.md
+          test -n "$(find ../out -maxdepth 1 -name '*.apk' -print -quit)"
+
+      - name: Upload MO.EL CENTER APKs
         uses: actions/upload-artifact@v4
         with:
-          name: MO-EL-CENTER-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MO-EL-CENTER-HIDDIFY-APK
+          path: out/*
           if-no-files-found: error
           retention-days: 14
