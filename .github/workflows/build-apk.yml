@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      CHANNEL: prod
       HIDDIFY_REF: v5.9.15
     steps:
       - name: Checkout MO.EL CENTER build instructions
@@ -46,6 +45,8 @@ jobs:
 
       - name: Install build tools, packages and Hiddify core
         working-directory: hiddify-src
+        env:
+          CHANNEL: prod
         run: |
           set -euo pipefail
           make android-apk-install-deps
@@ -76,6 +77,8 @@ jobs:
 
       - name: Build Android APKs
         working-directory: hiddify-src
+        env:
+          CHANNEL: prod
         run: |
           set -euo pipefail
           make android-apk-release
