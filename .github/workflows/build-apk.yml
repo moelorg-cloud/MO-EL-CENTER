@@ -41,8 +41,12 @@ jobs:
           test -x "$SDKMANAGER"
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # sdkmanager accepts the licenses successfully, then `yes` may exit
+          # with SIGPIPE; do not let pipefail misreport that as an SDK failure.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+          set -o pipefail
+          "$SDKMANAGER" --channel=0 --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
 
       - name: Checkout pinned Hiddify Core engine source
         uses: actions/checkout@v4
