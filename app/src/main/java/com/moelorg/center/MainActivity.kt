@@ -266,7 +266,8 @@ class MainActivity : Activity() {
                         }
                         out.toString()
                     }
-                    connection.disconnect()\n                    val found = parseShareLines(content)
+                    connection.disconnect()
+                    val found = parseShareLines(content)
                     runOnUiThread {
                         if (found.isEmpty()) toast("اشتراک دریافت شد اما پروفایل قابل شناسایی پیدا نشد")
                         else {
