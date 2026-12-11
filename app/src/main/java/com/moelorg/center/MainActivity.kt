@@ -63,26 +63,61 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("MO.EL", 23f, true, white))
-        header.addView(text("  BROWSER", 12f, true, yellow))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("MO.EL", 25f, true, white))
+        brand.addView(text("BROWSER  •  PRIVATE WEB", 9f, true, yellow))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(pill("●  حریم خصوصی", panel2, yellow))
         root.addView(header)
 
         val vpnCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 18)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF30234F.toInt(), panel)).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), 0xFF8061B9.toInt())
+            }
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            elevation = dp(8).toFloat()
         }
-        status = text("برای اتصال، کانفیگ WireGuard وارد کن", 13f, false, white)
+        val vpnHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val vpnTitles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        vpnTitles.addView(text("اتصال امن", 18f, true, white))
+        vpnTitles.addView(text("مدیریت تونل و پروفایل‌های VPN", 11f, false, muted))
+        vpnHead.addView(vpnTitles, LinearLayout.LayoutParams(0, -2, 1f))
+        vpnHead.addView(pill("MO.EL SHIELD", 0xFF49356F.toInt(), yellow))
+        vpnCard.addView(vpnHead)
+        status = text("برای اتصال، کانفیگ WireGuard وارد کن", 13f, true, white)
+        val statusLp = LinearLayout.LayoutParams(-1, -2); statusLp.topMargin = dp(13)
+        vpnCard.addView(status, statusLp)
         connectButton = button("اتصال VPN") { connectOrDisconnect() }
-        vpnCard.addView(status)
-        vpnCard.addView(connectButton)
-        val vpnLp = LinearLayout.LayoutParams(-1, -2); vpnLp.topMargin = dp(12)
+        val connectLp = LinearLayout.LayoutParams(-1, dp(48)); connectLp.topMargin = dp(8)
+        vpnCard.addView(connectButton, connectLp)
+        val vpnLp = LinearLayout.LayoutParams(-1, -2); vpnLp.topMargin = dp(13)
         root.addView(vpnCard, vpnLp)
+
+        val profileCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(panel2, 17)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            elevation = dp(3).toFloat()
+        }
+        profileCard.addView(text("پروفایل‌های من", 14f, true, white))
+        profileCard.addView(text("افزودن لینک تکی یا اشتراک چندسروری در حال آماده‌سازی است", 10f, false, muted))
+        val profileActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        profileActions.addView(smallButton("＋ لینک / اشتراک") { showProfileImportDialog() },
+            LinearLayout.LayoutParams(0, dp(40), 1f))
+        val fileLp = LinearLayout.LayoutParams(0, dp(40), 1f); fileLp.marginStart = dp(7)
+        profileActions.addView(smallButton("▣ فایل WireGuard") { importConfig() }, fileLp)
+        val profileLp = LinearLayout.LayoutParams(-1, -2); profileLp.topMargin = dp(9)
+        profileCard.addView(profileActions, profileLp)
+        val pcLp = LinearLayout.LayoutParams(-1, -2); pcLp.topMargin = dp(9)
+        root.addView(profileCard, pcLp)
 
         val addressRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         address = EditText(this).apply {
-            hint = "آدرس سایت یا عبارت جست‌وجو"
-            setSingleLine(true); textSize = 14f
+            hint = "جست‌وجو یا واردکردن نشانی وب"
+            setSingleLine(true); textSize = 13f
             setTextColor(white); setHintTextColor(0xFFAAA2BC.toInt())
             background = rounded(panel2, 14)
             setPadding(dp(12), 0, dp(12), 0)
@@ -91,47 +126,53 @@ class MainActivity : Activity() {
                 if (actionId == EditorInfo.IME_ACTION_GO) { navigate(); true } else false
             }
         }
-        addressRow.addView(address, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val goLp = LinearLayout.LayoutParams(dp(64), dp(48)); goLp.marginStart = dp(7)
+        addressRow.addView(address, LinearLayout.LayoutParams(0, dp(46), 1f))
+        val goLp = LinearLayout.LayoutParams(dp(64), dp(46)); goLp.marginStart = dp(7)
         addressRow.addView(button("برو") { navigate() }, goLp)
         val addressLp = LinearLayout.LayoutParams(-1, -2); addressLp.topMargin = dp(10)
         root.addView(addressRow, addressLp)
 
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val controlItems = listOf<Pair<String, () -> Unit>>(
-            "بازگشت" to { session.goBack() },
-            "جلو" to { session.goForward() },
-            "تازه‌سازی" to { session.reload() },
-            "نشانک" to { saveBookmark() },
-            "کانفیگ" to { importConfig() }
+            "‹" to { session.goBack() }, "›" to { session.goForward() },
+            "↻" to { session.reload() }, "☆" to { saveBookmark() }, "⌂" to { navigateTo("https://www.google.com") }
         )
         controlItems.forEach { item ->
-            controls.addView(smallButton(item.first, item.second), LinearLayout.LayoutParams(0, dp(42), 1f))
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f); lp.topMargin = dp(7)
+            controls.addView(smallButton(item.first, item.second), lp)
         }
-        val controlsLp = LinearLayout.LayoutParams(-1, -2); controlsLp.topMargin = dp(7)
-        root.addView(controls, controlsLp)
+        root.addView(controls)
 
         browserArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 16)
+            background = rounded(panel, 17)
             clipToOutline = true
+            elevation = dp(4).toFloat()
         }
         val browserLp = LinearLayout.LayoutParams(-1, 0, 1f)
         browserLp.topMargin = dp(9); browserLp.bottomMargin = dp(8)
         root.addView(browserArea, browserLp)
 
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        val footerItems = listOf<Pair<String, () -> Unit>>(
-            "خانه" to { navigateTo("https://www.google.com") },
-            "نشانک‌ها" to { showUrlList("نشانک‌ها", "bookmarks") },
-            "تاریخچه" to { showUrlList("تاریخچه", "history") },
-            "افزودن کانفیگ" to { importConfig() }
-        )
-        footerItems.forEach { item ->
-            footer.addView(smallButton(item.first, item.second), LinearLayout.LayoutParams(0, dp(44), 1f))
-        }
+        footer.addView(text("MO.EL BROWSER", 10f, true, yellow), LinearLayout.LayoutParams(0, -2, 1f))
+        footer.addView(smallButton("نشانک‌ها") { showUrlList("نشانک‌ها", "bookmarks") },
+            LinearLayout.LayoutParams(dp(88), dp(38)))
+        val historyLp = LinearLayout.LayoutParams(dp(88), dp(38)); historyLp.marginStart = dp(6)
+        footer.addView(smallButton("تاریخچه") { showUrlList("تاریخچه", "history") }, historyLp)
         root.addView(footer)
         setContentView(root)
+    }
+
+    private fun text(value: String, size: Float, bold: Boolean, color: Int) = TextView(this).apply {
+        text = value; textSize = size; setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        setPadding(0, dp(3), 0, dp(3))
+    }
+
+    private fun pill(label: String, color: Int, textColor: Int) = TextView(this).apply {
+        text = label; textSize = 9f; setTextColor(textColor)
+        setPadding(dp(10), dp(7), dp(10), dp(7))
+        background = rounded(color, 30)
     }
 
     private fun openBrowser(url: String) {
