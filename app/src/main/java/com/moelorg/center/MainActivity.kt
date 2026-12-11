@@ -253,7 +253,20 @@ class MainActivity : Activity() {
                     connection.connectTimeout = 12000
                     connection.readTimeout = 15000
                     connection.setRequestProperty("User-Agent", "MO.EL-Browser/1.1")
-                    val content = connection.inputStream.bufferedReader().use { reader ->\n                        val out = StringBuilder()\n                        val buffer = CharArray(4096)\n                        var total = 0\n                        while (true) {\n                            val count = reader.read(buffer)\n                            if (count < 0) break\n                            total += count\n                            if (total > 1_000_000) throw IllegalArgumentException("حجم اشتراک بیش از ۱ مگابایت است")\n                            out.append(buffer, 0, count)\n                        }\n                        out.toString()\n                    }\n                    connection.disconnect()\n                    val found = parseShareLines(content)
+                    val content = connection.inputStream.bufferedReader().use { reader ->
+                        val out = StringBuilder()
+                        val buffer = CharArray(4096)
+                        var total = 0
+                        while (true) {
+                            val count = reader.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > 1_000_000) throw IllegalArgumentException("حجم اشتراک بیش از ۱ مگابایت است")
+                            out.append(buffer, 0, count)
+                        }
+                        out.toString()
+                    }
+                    connection.disconnect()\n                    val found = parseShareLines(content)
                     runOnUiThread {
                         if (found.isEmpty()) toast("اشتراک دریافت شد اما پروفایل قابل شناسایی پیدا نشد")
                         else {
