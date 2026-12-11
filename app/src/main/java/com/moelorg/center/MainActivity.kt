@@ -115,6 +115,8 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(40), 1f))
         val fileLp = LinearLayout.LayoutParams(0, dp(40), 1f); fileLp.marginStart = dp(7)
         profileActions.addView(smallButton("▣ فایل WireGuard") { importConfig() }, fileLp)
+        val manageLp = LinearLayout.LayoutParams(0, dp(40), 1f); manageLp.marginStart = dp(7)
+        profileActions.addView(smallButton("مدیریت") { showProfileManager() }, manageLp)
         val profileLp = LinearLayout.LayoutParams(-1, -2); profileLp.topMargin = dp(9)
         profileCard.addView(profileActions, profileLp)
         val pcLp = LinearLayout.LayoutParams(-1, -2); pcLp.topMargin = dp(9)
@@ -251,9 +253,7 @@ class MainActivity : Activity() {
                     connection.connectTimeout = 12000
                     connection.readTimeout = 15000
                     connection.setRequestProperty("User-Agent", "MO.EL-Browser/1.1")
-                    val content = connection.inputStream.bufferedReader().use { it.readText() }
-                    connection.disconnect()
-                    val found = parseShareLines(content)
+                    val content = connection.inputStream.bufferedReader().use { reader ->\n                        val out = StringBuilder()\n                        val buffer = CharArray(4096)\n                        var total = 0\n                        while (true) {\n                            val count = reader.read(buffer)\n                            if (count < 0) break\n                            total += count\n                            if (total > 1_000_000) throw IllegalArgumentException("حجم اشتراک بیش از ۱ مگابایت است")\n                            out.append(buffer, 0, count)\n                        }\n                        out.toString()\n                    }\n                    connection.disconnect()\n                    val found = parseShareLines(content)
                     runOnUiThread {
                         if (found.isEmpty()) toast("اشتراک دریافت شد اما پروفایل قابل شناسایی پیدا نشد")
                         else {
@@ -300,6 +300,45 @@ class MainActivity : Activity() {
             else "$count پروفایل ذخیره شده • VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / WireGuard"
         // Refresh the profile card after an import without rebuilding the browser session.
         if (::profileSummary.isInitialized) profileSummary.post { profileSummary.text = caption }
+    }
+
+    private fun showProfileManager() {
+        val profiles = (prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).toMutableList()
+        val wg = prefs.getString("wg_config", null)
+        val rows = mutableListOf<String>()
+        if (!wg.isNullOrBlank()) rows.add("WireGuard • فایل کانفیگ")
+        profiles.forEach { raw ->
+            val type = raw.substringBefore("://").uppercase()
+            val host = runCatching { android.net.Uri.parse(raw).host.orEmpty() }.getOrDefault("")
+            rows.add(if (host.isBlank()) type else "$type • $host")
+        }
+        if (rows.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("مدیریت پروفایل‌ها")
+                .setMessage("هنوز پروفایلی وارد نشده است.")
+                .setPositiveButton("باشه", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("پروفایل‌ها • انتخاب برای جزئیات")
+            .setItems(rows.toTypedArray()) { _, index ->
+                if (!wg.isNullOrBlank() && index == 0) {
+                    AlertDialog.Builder(this).setTitle("WireGuard")
+                        .setMessage("فایل WireGuard ذخیره شده است. این تنها پروفایل فعلی با موتور اتصال فعال برنامه است.")
+                        .setPositiveButton("باشه", null).show()
+                } else {
+                    val profileIndex = index - if (!wg.isNullOrBlank()) 1 else 0
+                    val raw = profiles.getOrNull(profileIndex) ?: return@setItems
+                    AlertDialog.Builder(this).setTitle(rows[index])
+                        .setMessage("این لینک شناسایی و ذخیره شده است؛ تا زمان ادغام و آزمون هسته sing-box، اتصال آن فعال نیست.")
+                        .setNegativeButton("بستن", null)
+                        .setPositiveButton("حذف پروفایل") { _, _ ->
+                            val updated = (prefs.getStringSet("share_profiles", emptySet()) ?: emptySet())
+                                .toMutableSet().apply { remove(raw) }
+                            prefs.edit().putStringSet("share_profiles", updated).apply()
+                            updateProfileCaption(updated.size)
+                            toast("پروفایل حذف شد")
+                        }.show()
+                }
+            }.setNegativeButton("بستن", null).show()
     }
 
     private fun importConfig() {
