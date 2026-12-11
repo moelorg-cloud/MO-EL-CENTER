@@ -1,8 +1,10 @@
 name: Build MO.EL Browser APK
 on:
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, 'feature/**' ]
 permissions:
   contents: read
 jobs:
