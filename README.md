@@ -1,22 +1,34 @@
-# MO.EL CENTER
+# MO.EL Browser
 
-**MO.EL CENTER is an independent Android application. It is not a renamed or repackaged Hiddify app.**
+MO.EL Browser is an independent Android browser using Mozilla GeckoView and an optional WireGuard VPN tunnel.
 
-## Architecture
+## Implemented in this initial integration
 
-- The Android interface, navigation, browser and profile-management screens live in this repository under `app/`.
-- Hiddify Core (sing-box based) is built as an Android library (AAR) and bundled as an engine dependency. The upstream Hiddify Flutter application is **not** checked out or built.
-- The VPN service and engine bridge must be implemented and runtime-tested before VPN connection can be advertised as functional. Merely bundling an AAR or requesting Android's VPN permission does not create a working tunnel.
-- Android minimum is currently configured as API 23 (Android 6). Actual device compatibility still requires APK and runtime verification.
+- GeckoView browser engine (not Android WebView).
+- Address/search field, back, forward, reload, bookmarks and browsing history.
+- Import and validation of standard WireGuard configuration files.
+- WireGuard userspace tunnel integration using the official embeddable Android tunnel library.
+- Black and purple interface with light panels and yellow highlights.
+- Android 8.0 (API 26) minimum; Android 15/API 35 target.
+- Existing application ID retained as `com.moelorg.center` for package continuity.
+
+## VPN requirements
+
+The WireGuard library is an engine, not a free VPN service or server provider. A valid WireGuard configuration from a VPN provider or a server you control is required. No public VPN endpoints are bundled and free VPN access is not promised. Android's VPN consent dialog is shown before the first connection.
+
+Import a standard WireGuard `.conf` file. The configuration is parsed before saving. Connection success must still be verified on a real device with a working server.
 
 ## Build
 
-GitHub Actions workflow **Build MO.EL CENTER APK** builds the pinned Hiddify Core library, then builds this repository's independent Android app and publishes the APK as artifact `MO-EL-CENTER-APK`.
+GitHub Actions workflow **Build MO.EL Browser APK** runs on pushes to `main` and manual dispatch. The debug APK is published as the `MO-EL-BROWSER-APK` artifact.
 
-## Engine source and licensing
+## Third-party components
 
-The engine source is pinned to Hiddify Core commit `b736fe9926bea6680b429e0900f040eed2aeee45`, the submodule revision referenced by Hiddify App v5.9.15. The upstream Hiddify App itself is not used as the app shell. Preserve the Hiddify Core and its dependency license notices and comply with their licenses when distributing binaries or modified source.
+- GeckoView 162.0.20261204170453 — Mozilla Public License 2.0.
+- WireGuard Tunnel 1.0.20260102 — Apache License 2.0.
 
-## Current development status
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Keep upstream notices with redistributed builds.
 
-This is the independent app shell + engine-library integration stage. The profile UI currently stores user-entered profile text locally; protocol parsing, profile conversion, VPN service lifecycle, tunnel routing, subscription refresh, QR/file import, download manager and APK installer are subsequent implementation tasks. Do not treat this development build as a working VPN until those tasks are completed and tested.
+## Testing notes
+
+This is an initial integration build. Compilation is not proof of correct VPN routing or device stability. Test on a physical Android device with a valid WireGuard endpoint. Multi-tab/private browsing UI, download manager, automatic subscription updates, and release signing are not included yet.
