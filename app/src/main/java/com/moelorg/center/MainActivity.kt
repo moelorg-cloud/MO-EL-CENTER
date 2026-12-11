@@ -17,6 +17,8 @@ import com.wireguard.config.Config
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -26,6 +28,7 @@ class MainActivity : Activity() {
     private val purple = Color.rgb(139, 92, 246)
     private val yellow = Color.rgb(255, 220, 105)
     private val white = Color.rgb(246, 243, 255)
+    private val muted = Color.rgb(170, 161, 190)
     private val prefs by lazy { getSharedPreferences("moel_browser", MODE_PRIVATE) }
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var browserArea: LinearLayout
@@ -220,6 +223,86 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(title).setItems(items.toTypedArray()) { _, which ->
             navigateTo(items[which])
         }.setNegativeButton("بستن", null).show()
+    }
+
+    private fun showProfileImportDialog() {
+        val input = EditText(this).apply {
+            hint = "لینک vless:// یا آدرس اشتراک https://"
+            setTextColor(white)
+            setHintTextColor(muted)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(panel2, 12)
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), 0)
+            addView(text("لینک تکی یا URL اشتراک را وارد کن.", 12f, false, muted))
+            val lp = LinearLayout.LayoutParams(-1, dp(52)); lp.topMargin = dp(8)
+            addView(input, lp)
+        }
+        AlertDialog.Builder(this).setTitle("افزودن پروفایل VPN").setView(wrap)
+            .setPositiveButton("افزودن") { _, _ -> importShareOrSubscription(input.text.toString().trim()) }
+            .setNegativeButton("انصراف", null).show()
+    }
+
+    private fun importShareOrSubscription(value: String) {
+        if (value.isBlank()) return
+        if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
+            worker.execute {
+                try {
+                    val connection = URL(value).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 15000
+                    connection.setRequestProperty("User-Agent", "MO.EL-Browser/1.1")
+                    val content = connection.inputStream.bufferedReader().use { it.readText() }
+                    connection.disconnect()
+                    val found = parseShareLines(content)
+                    runOnUiThread {
+                        if (found.isEmpty()) toast("اشتراک دریافت شد اما پروفایل قابل شناسایی پیدا نشد")
+                        else {
+                            val all = (prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).toMutableSet()
+                            all.addAll(found)
+                            prefs.edit().putStringSet("share_profiles", all)
+                                .putString("subscription_url", value).apply()
+                            toast("${found.size} پروفایل شناسایی و ذخیره شد")
+                            updateProfileCaption(all.size)
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { toast("دریافت اشتراک ناموفق بود: " + (e.message ?: "خطای شبکه")) }
+                }
+            }
+        } else {
+            val found = parseShareLines(value)
+            if (found.isEmpty()) { toast("فرمت لینک پشتیبانی‌شده نیست"); return }
+            val all = (prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).toMutableSet()
+            all.addAll(found)
+            prefs.edit().putStringSet("share_profiles", all).apply()
+            updateProfileCaption(all.size)
+            toast("پروفایل ذخیره شد؛ اتصال چندپروتکلی در مرحله ادغام هسته فعال می‌شود")
+        }
+    }
+
+    private fun parseShareLines(raw: String): Set<String> {
+        val decoded = try {
+            val clean = raw.trim()
+            if (clean.matches(Regex("^[A-Za-z0-9+/=_-]+$")) && clean.length > 40)
+                String(android.util.Base64.decode(clean, android.util.Base64.DEFAULT))
+            else clean
+        } catch (_: Exception) { raw }
+        val schemes = listOf("vless://", "vmess://", "trojan://", "ss://", "hysteria2://",
+            "hy2://", "hysteria://", "tuic://", "wireguard://", "wg://", "socks://",
+            "socks5://", "anytls://")
+        return decoded.lineSequence().map { it.trim() }
+            .filter { line -> schemes.any { line.startsWith(it, true) } }
+            .toSet()
+    }
+
+    private fun updateProfileCaption(count: Int) {
+        val caption = if (count == 0) "هنوز پروفایلی اضافه نشده است"
+            else "$count پروفایل ذخیره شده • VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / WireGuard"
+        // Refresh the profile card after an import without rebuilding the browser session.
+        if (::status.isInitialized) status.post { status.text = caption }
     }
 
     private fun importConfig() {
