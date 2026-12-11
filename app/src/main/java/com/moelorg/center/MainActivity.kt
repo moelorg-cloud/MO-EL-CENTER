@@ -169,12 +169,6 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun text(value: String, size: Float, bold: Boolean, color: Int) = TextView(this).apply {
-        text = value; textSize = size; setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(3), 0, dp(3))
-    }
-
     private fun pill(label: String, color: Int, textColor: Int) = TextView(this).apply {
         text = label; textSize = 9f; setTextColor(textColor)
         setPadding(dp(10), dp(7), dp(10), dp(7))
