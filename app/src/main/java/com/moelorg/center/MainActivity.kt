@@ -63,13 +63,13 @@ class MainActivity : Activity() {
     private fun buildInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(8))
+            setPadding(dp(10), dp(6), dp(10), dp(4))
             setBackgroundColor(bg)
         }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("MO.EL", 25f, true, white))
-        brand.addView(text("BROWSER  •  PRIVATE WEB", 9f, true, yellow))
+        brand.addView(text("MO.EL", 21f, true, white))
+        brand.addView(text("BROWSER  •  PRIVATE WEB", 8f, true, yellow))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(pill("●  حریم خصوصی", panel2, yellow))
         root.addView(header)
@@ -81,7 +81,7 @@ class MainActivity : Activity() {
                 cornerRadius = dp(22).toFloat()
                 setStroke(dp(1), 0xFF8061B9.toInt())
             }
-            setPadding(dp(14), dp(13), dp(14), dp(13))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
             elevation = dp(8).toFloat()
         }
         val vpnHead = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -97,13 +97,13 @@ class MainActivity : Activity() {
         connectButton = button("اتصال VPN") { connectOrDisconnect() }
         val connectLp = LinearLayout.LayoutParams(-1, dp(48)); connectLp.topMargin = dp(8)
         vpnCard.addView(connectButton, connectLp)
-        val vpnLp = LinearLayout.LayoutParams(-1, -2); vpnLp.topMargin = dp(13)
+        val vpnLp = LinearLayout.LayoutParams(-1, -2); vpnLp.topMargin = dp(6)
         root.addView(vpnCard, vpnLp)
 
         val profileCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(panel2, 17)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(9), dp(6), dp(9), dp(6))
             elevation = dp(3).toFloat()
         }
         profileCard.addView(text("پروفایل‌های من", 14f, true, white))
@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         profileActions.addView(smallButton("مدیریت") { showProfileManager() }, manageLp)
         val profileLp = LinearLayout.LayoutParams(-1, -2); profileLp.topMargin = dp(9)
         profileCard.addView(profileActions, profileLp)
-        val pcLp = LinearLayout.LayoutParams(-1, -2); pcLp.topMargin = dp(9)
+        val pcLp = LinearLayout.LayoutParams(-1, -2); pcLp.topMargin = dp(5)
         root.addView(profileCard, pcLp)
 
         val addressRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -137,7 +137,7 @@ class MainActivity : Activity() {
         addressRow.addView(address, LinearLayout.LayoutParams(0, dp(46), 1f))
         val goLp = LinearLayout.LayoutParams(dp(64), dp(46)); goLp.marginStart = dp(7)
         addressRow.addView(button("برو") { navigate() }, goLp)
-        val addressLp = LinearLayout.LayoutParams(-1, -2); addressLp.topMargin = dp(10)
+        val addressLp = LinearLayout.LayoutParams(-1, -2); addressLp.topMargin = dp(5)
         root.addView(addressRow, addressLp)
 
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
             "↻" to { session.reload() }, "☆" to { saveBookmark() }, "⌂" to { navigateTo("https://www.google.com") }
         )
         controlItems.forEach { item ->
-            val lp = LinearLayout.LayoutParams(0, dp(40), 1f); lp.topMargin = dp(7)
+            val lp = LinearLayout.LayoutParams(0, dp(32), 1f); lp.topMargin = dp(3)
             controls.addView(smallButton(item.first, item.second), lp)
         }
         root.addView(controls)
@@ -158,7 +158,7 @@ class MainActivity : Activity() {
             elevation = dp(4).toFloat()
         }
         val browserLp = LinearLayout.LayoutParams(-1, 0, 1f)
-        browserLp.topMargin = dp(9); browserLp.bottomMargin = dp(8)
+        browserLp.topMargin = dp(5); browserLp.bottomMargin = dp(4)
         root.addView(browserArea, browserLp)
 
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -247,36 +247,50 @@ class MainActivity : Activity() {
     private fun importShareOrSubscription(value: String) {
         if (value.isBlank()) return
         if (value.startsWith("http://", true) || value.startsWith("https://", true)) {
+            toast("در حال دریافت اشتراک و سرورهای آن…")
             worker.execute {
                 try {
-                    val connection = URL(value).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 15000
-                    connection.setRequestProperty("User-Agent", "MO.EL-Browser/1.1")
-                    val content = connection.inputStream.bufferedReader().use { reader ->
-                        val out = StringBuilder()
-                        val buffer = CharArray(4096)
-                        var total = 0
-                        while (true) {
-                            val count = reader.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > 1_000_000) throw IllegalArgumentException("حجم اشتراک بیش از ۱ مگابایت است")
-                            out.append(buffer, 0, count)
+                    val parentText = downloadSubscriptionText(value)
+                    val parentLines = cleanSubscriptionLines(parentText)
+                    val childUrls = parentLines.filter {
+                        it.startsWith("https://", true) || it.startsWith("http://", true)
+                    }.distinct().take(20)
+                    val directNodes = parseShareLines(parentText)
+                    val imported = linkedSetOf<String>().apply { addAll(directNodes) }
+                    val failures = mutableListOf<String>()
+                    childUrls.forEach { child ->
+                        try {
+                            imported.addAll(parseShareLines(downloadSubscriptionText(child)))
+                        } catch (e: Exception) {
+                            failures.add(child.substringAfterLast('/').take(50) + ": " + (e.message ?: "خطای دریافت"))
                         }
-                        out.toString()
                     }
-                    connection.disconnect()
-                    val found = parseShareLines(content)
+                    val title = parentLines.firstOrNull { it.startsWith("#profile-title:", true) }
+                        ?.substringAfter(':')?.trim().orEmpty()
+                    val interval = parentLines.firstOrNull { it.startsWith("#profile-update-interval:", true) }
+                        ?.substringAfter(':')?.trim().orEmpty()
+                    val userInfo = parentLines.firstOrNull { it.startsWith("#subscription-userinfo:", true) }
+                        ?.substringAfter(':')?.trim().orEmpty()
+                    val support = parentLines.firstOrNull { it.startsWith("#support-url:", true) }
+                        ?.substringAfter(':')?.trim().orEmpty()
                     runOnUiThread {
-                        if (found.isEmpty()) toast("اشتراک دریافت شد اما پروفایل قابل شناسایی پیدا نشد")
-                        else {
+                        if (imported.isEmpty()) {
+                            toast("اشتراک دریافت شد، اما هیچ سرور قابل‌خواندنی پیدا نشد. لینک‌های فرزند: ${childUrls.size}")
+                        } else {
                             val all = (prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).toMutableSet()
-                            all.addAll(found)
-                            prefs.edit().putStringSet("share_profiles", all)
-                                .putString("subscription_url", value).apply()
-                            toast("${found.size} پروفایل شناسایی و ذخیره شد")
+                            all.addAll(imported)
+                            prefs.edit()
+                                .putStringSet("share_profiles", all)
+                                .putString("subscription_url", value)
+                                .putString("subscription_title", title)
+                                .putString("subscription_interval", interval)
+                                .putString("subscription_userinfo", userInfo)
+                                .putString("subscription_support", support)
+                                .putLong("subscription_last_refresh", System.currentTimeMillis())
+                                .apply()
                             updateProfileCaption(all.size)
+                            val failureText = if (failures.isEmpty()) "" else "؛ خطای دریافت ${failures.size} منبع"
+                            toast("${imported.size} سرور از اشتراک ${if (title.isBlank()) "Hiddify" else title} ذخیره شد$failureText")
                         }
                     }
                 } catch (e: Exception) {
@@ -290,23 +304,77 @@ class MainActivity : Activity() {
             all.addAll(found)
             prefs.edit().putStringSet("share_profiles", all).apply()
             updateProfileCaption(all.size)
-            toast("پروفایل ذخیره شد؛ اتصال چندپروتکلی در مرحله ادغام هسته فعال می‌شود")
+            toast("پروفایل ذخیره شد؛ اتصال واقعی این پروتکل هنوز فعال نیست")
         }
     }
 
+    private fun downloadSubscriptionText(address: String): String {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 20000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Hiddify/2 MO.EL-Browser/1.2")
+            setRequestProperty("Accept", "text/plain, */*")
+        }
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            val stream = connection.inputStream
+            return stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val out = StringBuilder()
+                val buffer = CharArray(4096)
+                var total = 0
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 1_000_000) throw IllegalArgumentException("حجم هر منبع بیش از ۱ مگابایت است")
+                    out.append(buffer, 0, count)
+                }
+                out.toString().removePrefix("\uFEFF")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun cleanSubscriptionLines(raw: String): List<String> =
+        raw.removePrefix("\uFEFF").lineSequence().map { it.trim() }
+            .filter { it.isNotEmpty() }.toList()
+
     private fun parseShareLines(raw: String): Set<String> {
-        val decoded = try {
-            val clean = raw.trim()
-            if (clean.matches(Regex("^[A-Za-z0-9+/=_-]+$")) && clean.length > 40)
-                String(android.util.Base64.decode(clean, android.util.Base64.DEFAULT))
-            else clean
-        } catch (_: Exception) { raw }
-        val schemes = listOf("vless://", "vmess://", "trojan://", "ss://", "hysteria2://",
-            "hy2://", "hysteria://", "tuic://", "wireguard://", "wg://", "socks://",
-            "socks5://", "anytls://")
-        return decoded.lineSequence().map { it.trim() }
-            .filter { line -> schemes.any { line.startsWith(it, true) } }
-            .toSet()
+        val clean = raw.removePrefix("\uFEFF").trim()
+        val candidates = linkedSetOf<String>()
+        candidates.add(clean)
+        val compact = clean.filterNot { it.isWhitespace() }
+        if (compact.length > 24 && compact.matches(Regex("^[A-Za-z0-9+/=_-]+$"))) {
+            try {
+                val flags = android.util.Base64.DEFAULT or android.util.Base64.URL_SAFE
+                candidates.add(String(android.util.Base64.decode(compact, flags), Charsets.UTF_8))
+            } catch (_: Exception) {
+                try {
+                    candidates.add(String(android.util.Base64.decode(compact, android.util.Base64.DEFAULT), Charsets.UTF_8))
+                } catch (_: Exception) { }
+            }
+        }
+        val schemes = listOf(
+            "vless://", "vmess://", "trojan://", "ss://", "ssr://",
+            "shadowsocks://", "hysteria2://", "hy2://", "hysteria://",
+            "tuic://", "wireguard://", "wg://", "socks://", "socks5://",
+            "http://", "https://", "anytls://"
+        )
+        val found = linkedSetOf<String>()
+        candidates.forEach { candidate ->
+            candidate.removePrefix("\uFEFF").lineSequence().forEach { rawLine ->
+                val line = rawLine.trim().trim('\u0000')
+                if (line.startsWith("#") || line.isBlank()) return@forEach
+                if (schemes.any { line.startsWith(it, true) } &&
+                    !line.startsWith("http://", true) && !line.startsWith("https://", true)) {
+                    found.add(line)
+                }
+            }
+        }
+        return found
     }
 
     private fun updateProfileCaption(count: Int) {
