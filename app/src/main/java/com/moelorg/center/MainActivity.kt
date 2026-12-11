@@ -338,7 +338,11 @@ class MainActivity : Activity() {
             try {
                 val configText = prefs.getString("wg_config", null)
                 if (configText.isNullOrBlank()) {
-                    runOnUiThread { toast("اول فایل کانفیگ WireGuard را وارد کن") }
+                    val hasProfiles = !(prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).isEmpty()
+                    runOnUiThread {
+                        toast(if (hasProfiles) "پروفایل‌ها ذخیره شده‌اند؛ اتصال sing-box هنوز در حال ادغام است"
+                            else "ابتدا یک پروفایل VPN یا فایل کانفیگ اضافه کن")
+                    }
                     return@execute
                 }
                 if (backend.getState(tunnel) == Tunnel.State.UP) {
