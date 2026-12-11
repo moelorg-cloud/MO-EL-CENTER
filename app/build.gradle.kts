@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.moelorg.center"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.moelorg.center"
         minSdk = 26
@@ -20,7 +20,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:162.0.20261204170453")
+    implementation("org.mozilla.geckoview:geckoview:152.0.20260617213557")
     implementation("com.wireguard.android:tunnel:1.0.20260102")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
