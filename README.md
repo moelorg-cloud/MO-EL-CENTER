@@ -2,7 +2,7 @@
 
 MO.EL Browser is an independent Android browser using Mozilla GeckoView and an optional WireGuard VPN tunnel.
 
-## Implemented in this initial integration
+## Initial integrated build
 
 - GeckoView browser engine (not Android WebView).
 - Address/search field, back, forward, reload, bookmarks and browsing history.
@@ -10,7 +10,12 @@ MO.EL Browser is an independent Android browser using Mozilla GeckoView and an o
 - WireGuard userspace tunnel integration using the official embeddable Android tunnel library.
 - Black and purple interface with light panels and yellow highlights.
 - Android 8.0 (API 26) minimum; Android 15/API 35 target.
+- ARM64 APK build, intended for modern 64-bit Android phones including the Samsung Galaxy A20s.
 - Existing application ID retained as `com.moelorg.center` for package continuity.
+
+## Engine versions and compatibility
+
+This build pins GeckoView 152.0.20260617213557 and WireGuard Tunnel 1.0.20260102. GeckoView 162 requires Android API 37 at compile time, but that SDK platform is not available from the stable Android SDK package channel used by this build runner. The compatible GeckoView 152 release is used for this reproducible build; upgrade it when a compatible SDK/toolchain is available.
 
 ## VPN requirements
 
@@ -24,7 +29,7 @@ GitHub Actions workflow **Build MO.EL Browser APK** runs on pushes to `main` and
 
 ## Third-party components
 
-- GeckoView 162.0.20261204170453 — Mozilla Public License 2.0.
+- GeckoView 152.0.20260617213557 — Mozilla Public License 2.0.
 - WireGuard Tunnel 1.0.20260102 — Apache License 2.0.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Keep upstream notices with redistributed builds.
