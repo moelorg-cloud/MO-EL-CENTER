@@ -56,6 +56,7 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         buildInterface()
+        updateProfileCaption((prefs.getStringSet("share_profiles", emptySet()) ?: emptySet()).size)
         openBrowser(currentUrl)
         refreshVpnStatus()
     }
@@ -365,9 +366,9 @@ class MainActivity : Activity() {
         )
         val found = linkedSetOf<String>()
         candidates.forEach { candidate ->
-            candidate.removePrefix("\uFEFF").lineSequence().forEach { rawLine ->
+            candidate.removePrefix("\uFEFF").lineSequence().forEach lineLoop@{ rawLine ->
                 val line = rawLine.trim().trim('\u0000')
-                if (line.startsWith("#") || line.isBlank()) return@forEach
+                if (line.startsWith("#") || line.isBlank()) return@lineLoop
                 if (schemes.any { line.startsWith(it, true) } &&
                     !line.startsWith("http://", true) && !line.startsWith("https://", true)) {
                     found.add(line)
