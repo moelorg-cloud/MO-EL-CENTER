@@ -1,39 +1,29 @@
 # MO.EL Browser
 
-MO.EL Browser is an independent Android browser using Mozilla GeckoView and an optional WireGuard VPN tunnel.
+MO.EL Browser is a personal Android browser project using Mozilla GeckoView, with a VPN dashboard and an integrated WireGuard tunnel.
 
-## Initial integrated build
+## Current branch work
 
-- GeckoView browser engine (not Android WebView).
-- Address/search field, back, forward, reload, bookmarks and browsing history.
-- Import and validation of standard WireGuard configuration files.
-- WireGuard userspace tunnel integration using the official embeddable Android tunnel library.
-- Black and purple interface with light panels and yellow highlights.
-- Android 8.0 (API 26) minimum; Android 15/API 35 target.
-- ARM64 APK build, intended for modern 64-bit Android phones including the Samsung Galaxy A20s.
-- Existing application ID retained as `com.moelorg.center` for package continuity.
+- Premium dark/purple VPN dashboard and browser controls.
+- GeckoView browser with address/search, back, forward, reload, bookmarks and history.
+- WireGuard configuration import, validation, VPN permission flow and tunnel start/stop.
+- Import of common sing-box share-link formats and HTTP(S) subscription URLs.
+- Local profile list with basic inspection and removal.
+- Subscription import is limited to 1 MB and uses connection/read timeouts.
+- ARM64 build; Android 8.0 (API 26) minimum; application ID remains `com.moelorg.center`.
 
-## Engine versions and compatibility
+## Important VPN status
 
-This build pins GeckoView 152.0.20260617213557 and WireGuard Tunnel 1.0.20260102. GeckoView 162 requires Android API 37 at compile time, but that SDK platform is not available from the stable Android SDK package channel used by this build runner. The compatible GeckoView 152 release is used for this reproducible build; upgrade it when a compatible SDK/toolchain is available.
+WireGuard is the only VPN engine currently wired into the app's connection lifecycle. A valid WireGuard configuration and a reachable VPN server are required.
 
-## VPN requirements
+The other imported share links (VLESS, VMess, Trojan, Shadowsocks, Hysteria2, TUIC, SOCKS and related formats) are currently recognized and stored as profiles only. They are **not yet connectable**. The sing-box Android library dependency is present for the next integration phase, but the app does not yet include the complete libbox command-server, Android PlatformInterface, foreground VPN service, TUN descriptor lifecycle, or profile-to-runtime conversion. Do not treat successful APK compilation as proof of multi-protocol VPN support.
 
-The WireGuard library is an engine, not a free VPN service or server provider. A valid WireGuard configuration from a VPN provider or a server you control is required. No public VPN endpoints are bundled and free VPN access is not promised. Android's VPN consent dialog is shown before the first connection.
-
-Import a standard WireGuard `.conf` file. The configuration is parsed before saving. Connection success must still be verified on a real device with a working server.
+The intended next phase is to integrate the sing-box Android service lifecycle based on the upstream Android implementation, then validate each protocol and routing on a physical device. No VPN servers or free VPN service are bundled.
 
 ## Build
 
-GitHub Actions workflow **Build MO.EL Browser APK** runs on pushes to `main` and manual dispatch. The debug APK is published as the `MO-EL-BROWSER-APK` artifact.
+GitHub Actions workflow **Build MO.EL Browser APK** produces the `MO-EL-BROWSER-APK` artifact. The current development branch is `feature/premium-ui-multiprotocol-vpn`; its changes are in draft PR #1 and have not been merged into main.
 
-## Third-party components
+## Device testing
 
-- GeckoView 152.0.20260617213557 — Mozilla Public License 2.0.
-- WireGuard Tunnel 1.0.20260102 — Apache License 2.0.
-
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Keep upstream notices with redistributed builds.
-
-## Testing notes
-
-This is an initial integration build. Compilation is not proof of correct VPN routing or device stability. Test on a physical Android device with a valid WireGuard endpoint. Multi-tab/private browsing UI, download manager, automatic subscription updates, and release signing are not included yet.
+The app has not yet been verified on a physical phone. Test browser rendering, Android VPN consent, WireGuard connection, DNS, IPv4/IPv6 routing, disconnect/reconnect, and battery/background behavior on the target device before relying on it.
