@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var address: EditText
     private lateinit var status: TextView
     private lateinit var connectButton: Button
+    private lateinit var profileSummary: TextView
     private lateinit var session: GeckoSession
     private var currentUrl = "https://www.google.com"
     private var pendingConnect = false
@@ -106,7 +107,9 @@ class MainActivity : Activity() {
             elevation = dp(3).toFloat()
         }
         profileCard.addView(text("پروفایل‌های من", 14f, true, white))
-        profileCard.addView(text("افزودن لینک تکی یا اشتراک چندسروری در حال آماده‌سازی است", 10f, false, muted))
+        profileSummary = text("هنوز پروفایلی اضافه نشده است", 10f, false, muted)
+        val summaryLp = LinearLayout.LayoutParams(-1, -2); summaryLp.topMargin = dp(5)
+        profileCard.addView(profileSummary, summaryLp)
         val profileActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         profileActions.addView(smallButton("＋ لینک / اشتراک") { showProfileImportDialog() },
             LinearLayout.LayoutParams(0, dp(40), 1f))
@@ -302,7 +305,7 @@ class MainActivity : Activity() {
         val caption = if (count == 0) "هنوز پروفایلی اضافه نشده است"
             else "$count پروفایل ذخیره شده • VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / TUIC / WireGuard"
         // Refresh the profile card after an import without rebuilding the browser session.
-        if (::status.isInitialized) status.post { status.text = caption }
+        if (::profileSummary.isInitialized) profileSummary.post { profileSummary.text = caption }
     }
 
     private fun importConfig() {
