@@ -33,7 +33,6 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var connectButton: Button
     private lateinit var session: GeckoSession
-    private var runtime: GeckoRuntime? = null
     private var currentUrl = "https://www.google.com"
     private var pendingConnect = false
 
@@ -139,8 +138,8 @@ class MainActivity : Activity() {
         browserArea.removeAllViews()
         val view = GeckoView(this)
         session = GeckoSession()
-        if (runtime == null) runtime = GeckoRuntime.create(this)
-        session.open(runtime!!)
+        if (sharedRuntime == null) sharedRuntime = GeckoRuntime.create(this)
+        session.open(sharedRuntime!!)
         view.setSession(session)
         browserArea.addView(view, LinearLayout.LayoutParams(-1, -1))
         navigateTo(url)
@@ -302,6 +301,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private var sharedRuntime: GeckoRuntime? = null
         private const val REQUEST_CONFIG = 410
         private const val REQUEST_VPN = 411
     }
