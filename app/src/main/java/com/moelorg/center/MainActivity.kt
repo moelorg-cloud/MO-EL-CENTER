@@ -17,7 +17,6 @@ import com.wireguard.config.Config
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
-import java.io.StringReader
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -101,8 +100,8 @@ class MainActivity : Activity() {
 
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val controlItems = listOf<Pair<String, () -> Unit>>(
-            "بازگشت" to { if (session.canGoBack) session.goBack() },
-            "جلو" to { if (session.canGoForward) session.goForward() },
+            "بازگشت" to { session.goBack() },
+            "جلو" to { session.goForward() },
             "تازه‌سازی" to { session.reload() },
             "نشانک" to { saveBookmark() },
             "کانفیگ" to { importConfig() }
@@ -165,7 +164,7 @@ class MainActivity : Activity() {
         session.loadUri(url)
         val history = prefs.getStringSet("history", emptySet())?.toMutableSet() ?: mutableSetOf()
         history.remove(url); history.add(url)
-        prefs.edit().putStringSet("history", history.takeLast(100).toSet()).apply()
+        prefs.edit().putStringSet("history", history.toList().takeLast(100).toSet()).apply()
     }
 
     private fun saveBookmark() {
@@ -198,7 +197,7 @@ class MainActivity : Activity() {
             val uri = data?.data ?: return
             try {
                 val configText = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
-                Config.parse(StringReader(configText))
+                Config.parse(configText.byteInputStream())
                 prefs.edit().putString("wg_config", configText).apply()
                 status.text = "کانفیگ WireGuard ذخیره شد؛ آمادهٔ اتصال"
                 toast("کانفیگ معتبر ذخیره شد")
@@ -244,7 +243,7 @@ class MainActivity : Activity() {
         status.text = "در حال برقراری تونل امن…"
         worker.execute {
             try {
-                val config = Config.parse(StringReader(configText))
+                val config = Config.parse(configText.byteInputStream())
                 backend.setState(tunnel, Tunnel.State.UP, config)
                 runOnUiThread {
                     status.text = "تونل WireGuard فعال شد"
